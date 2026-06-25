@@ -52,3 +52,5 @@ next-env.d.ts
 # scratch render/screenshot files
 /_*.png
 /_*.html
+# Playwright MCP session files
+/.playwright-mcp

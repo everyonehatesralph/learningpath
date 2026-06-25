@@ -52,11 +52,15 @@
         :aria-label="`Stop ${pad(nd.n)}${nd.locked ? ' (locked)' : nd.live ? ' — continue' : ''}`"
         @click="onTap(nd.seq)" @keydown.enter.prevent="onTap(nd.seq)" @keydown.space.prevent="onTap(nd.seq)"
         @mouseenter="splashAt($event)">
-        <svg v-if="nd.locked" class="nd-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="5" y="10.8" width="14" height="9.2" rx="2.2" />
-          <path d="M8 10.8V7.2a4 4 0 0 1 8 0v3.6" />
-        </svg>
-        <span v-else class="nd-num">{{ pad(nd.n) }}</span>
+        <span class="nd-shadow" aria-hidden="true"></span>
+        <span class="nd-edge" aria-hidden="true"></span>
+        <span class="nd-front">
+          <svg v-if="nd.locked" class="nd-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="10.8" width="14" height="9.2" rx="2.2" />
+            <path d="M8 10.8V7.2a4 4 0 0 1 8 0v3.6" />
+          </svg>
+          <span v-else class="nd-num">{{ pad(nd.n) }}</span>
+        </span>
       </div>
 
       <!-- transfer spark (flies from the tapped stop to the next) -->
@@ -272,29 +276,47 @@ onBeforeUnmount(() => { floats.forEach(t => t.kill()); floats = []; sparkTl?.kil
   animation: invitePulse 1.8s ease-in-out infinite;
 }
 
-/* numbered checkpoint nodes — centering via `translate` so GSAP's `transform` float composes */
+/* numbered nodes — 3D "pushable" apricot buttons. The outer .nd keeps position +
+   GSAP float (transform); the inner layers do the 3D push, so their transforms
+   compose with the float instead of fighting it. */
 .nd {
   position: absolute; translate: -50% -50%;
-  width: 6.4cqw; height: 6.4cqw; border-radius: 50%;
+  width: 6.4cqw; height: 6.4cqw;
+  will-change: transform; pointer-events: none;
+}
+.nd-shadow, .nd-edge, .nd-front { position: absolute; inset: 0; border-radius: 50%; }
+.nd-shadow {
+  background: rgba(38, 22, 8, 0.42); filter: blur(0.4cqw);
+  transform: translateY(0.32cqw);
+  transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.nd-edge { background: linear-gradient(to right, #a85e2b 0%, #cd7a40 8%, #b3672f 92%, #8c4f22 100%); }
+.nd-front {
   display: grid; place-items: center;
-  background: radial-gradient(circle at 38% 30%, #ffffff, #f4f1ea 78%);
-  box-shadow: 0 0.5cqw 1.1cqw rgba(0, 0, 0, .35), inset 0 -0.3cqw 0.5cqw rgba(120, 96, 70, .14);
-  border: 0.35cqw solid #ffffff; will-change: transform; pointer-events: none;
+  background: radial-gradient(circle at 38% 30%, #f8b673, #ec934f 78%);
+  transform: translateY(-0.6cqw);
+  transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1);
 }
-.nd-num { font-weight: 800; font-size: 2.5cqw; line-height: 1; color: #7a6450; letter-spacing: .01em; }
-.nd--locked {
-  /* solid-ish frosted fill (no backdrop-blur — that was re-computing 16x every frame and causing the lag) */
-  background: radial-gradient(circle at 38% 30%, rgba(255, 255, 255, .62), rgba(244, 241, 234, .5) 78%);
-  border-color: rgba(255, 255, 255, .7);
-  box-shadow: 0 0.4cqw 0.9cqw rgba(0, 0, 0, .22);
-}
-.nd-lock { width: 3cqw; height: 3cqw; color: #8d7d68; }
+.nd-num { font-weight: 800; font-size: 2.5cqw; line-height: 1; color: #fff; letter-spacing: .01em;
+  text-shadow: 0 0.12cqw 0.16cqw rgba(120, 50, 10, .45); }
+.nd-lock { width: 3cqw; height: 3cqw; color: #fff; opacity: .92; }
+
+/* locked = dimmer/desaturated apricot (still orange, clearly muted), still raised */
+.nd--locked .nd-front { background: radial-gradient(circle at 38% 30%, #d3ab86, #b07f55 78%); filter: saturate(.8) brightness(.93); }
+.nd--locked .nd-edge { background: linear-gradient(to right, #835636 0%, #9c6c45 8%, #885b39 92%, #6c462a 100%); }
+.nd--locked .nd-num, .nd--locked .nd-lock { color: #fdf6ee; text-shadow: none; opacity: .9; }
+
+/* live = interactive: hover lifts, press sinks (the pushable feel) */
 .nd.is-live { pointer-events: auto; cursor: pointer; }
 .nd.is-live::before {
-  content: ''; position: absolute; inset: -14%; border-radius: 50%; pointer-events: none;
+  content: ''; position: absolute; inset: -16%; border-radius: 50%; pointer-events: none; z-index: -1;
   background: radial-gradient(circle, rgba(255, 224, 130, .75), transparent 70%);
   animation: invitePulse 1.6s ease-in-out infinite;
 }
+.nd.is-live:hover .nd-front { transform: translateY(-0.92cqw); transition: transform 250ms cubic-bezier(0.3, 0.7, 0.4, 1.5); }
+.nd.is-live:hover .nd-shadow { transform: translateY(0.6cqw); transition: transform 250ms cubic-bezier(0.3, 0.7, 0.4, 1.5); }
+.nd.is-live:active .nd-front { transform: translateY(-0.2cqw); transition: transform 40ms; }
+.nd.is-live:active .nd-shadow { transform: translateY(0.12cqw); transition: transform 40ms; }
 
 /* transfer spark */
 .spark {
